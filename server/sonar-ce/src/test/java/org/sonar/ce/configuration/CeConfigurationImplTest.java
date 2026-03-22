@@ -31,17 +31,32 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class CeConfigurationImplTest {
   public static final ConfigurationBridge EMPTY_CONFIGURATION = new ConfigurationBridge(new MapSettings());
+  private static final String COMMUNITY_CE_WORKER_COUNT = "sonar.community.ce.workerCount";
 
   private SimpleWorkerCountProvider workerCountProvider = new SimpleWorkerCountProvider();
 
   @Test
-  public void getWorkerCount_returns_1_when_there_is_no_WorkerCountProvider() {
+  public void getWorkerCount_returns_1_by_default_when_there_is_no_WorkerCountProvider() {
     assertThat(new CeConfigurationImpl(EMPTY_CONFIGURATION).getWorkerCount()).isOne();
   }
 
   @Test
-  public void getWorkerMaxCount_returns_1_when_there_is_no_WorkerCountProvider() {
+  public void getWorkerMaxCount_returns_1_by_default_when_there_is_no_WorkerCountProvider() {
     assertThat(new CeConfigurationImpl(EMPTY_CONFIGURATION).getWorkerMaxCount()).isOne();
+  }
+
+  @Test
+  public void getWorkerCount_returns_configured_value_when_there_is_no_WorkerCountProvider() {
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty(COMMUNITY_CE_WORKER_COUNT, 4));
+
+    assertThat(new CeConfigurationImpl(configuration).getWorkerCount()).isEqualTo(4);
+  }
+
+  @Test
+  public void getWorkerMaxCount_returns_configured_value_when_there_is_no_WorkerCountProvider() {
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty(COMMUNITY_CE_WORKER_COUNT, 4));
+
+    assertThat(new CeConfigurationImpl(configuration).getWorkerMaxCount()).isEqualTo(4);
   }
 
   @Test
@@ -90,6 +105,33 @@ public class CeConfigurationImplTest {
       .isInstanceOf(MessageException.class)
       .hasMessage("Worker count '" + value + "' is invalid. " +
         "It must be an integer strictly greater than 0 and less or equal to 10");
+  }
+
+  @Test
+  public void constructor_throws_MessageException_when_property_is_0() {
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty(COMMUNITY_CE_WORKER_COUNT, 0));
+
+    assertThatThrownBy(() -> new CeConfigurationImpl(configuration))
+      .isInstanceOf(MessageException.class)
+      .hasMessage("Property 'sonar.community.ce.workerCount' has invalid value '0'. It must be an integer between 1 and 10.");
+  }
+
+  @Test
+  public void constructor_throws_MessageException_when_property_is_negative() {
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty(COMMUNITY_CE_WORKER_COUNT, -3));
+
+    assertThatThrownBy(() -> new CeConfigurationImpl(configuration))
+      .isInstanceOf(MessageException.class)
+      .hasMessage("Property 'sonar.community.ce.workerCount' has invalid value '-3'. It must be an integer between 1 and 10.");
+  }
+
+  @Test
+  public void constructor_throws_MessageException_when_property_is_more_than_10() {
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty(COMMUNITY_CE_WORKER_COUNT, 11));
+
+    assertThatThrownBy(() -> new CeConfigurationImpl(configuration))
+      .isInstanceOf(MessageException.class)
+      .hasMessage("Property 'sonar.community.ce.workerCount' has invalid value '11'. It must be an integer between 1 and 10.");
   }
 
   @Test

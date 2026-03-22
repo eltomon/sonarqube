@@ -71,6 +71,7 @@ public class CorePropertyDefinitions {
     defs.addAll(DebtProperties.all());
     defs.addAll(PurgeProperties.all());
     defs.addAll(ScannerProperties.all());
+    defs.addAll(ComputeEngineProperties.all());
     defs.addAll(MQRModeProperties.all());
     defs.addAll(AiCodefixPropertyDefinitions.all());
 

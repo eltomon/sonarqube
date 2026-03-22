@@ -32,9 +32,6 @@ import static org.sonar.process.ProcessProperties.Property.CE_GRACEFUL_STOP_TIME
  * Immutable implementation of {@link CeConfiguration} initialized at startup from {@link Configuration}.
  */
 public class CeConfigurationImpl implements CeConfiguration {
-  private static final int DEFAULT_WORKER_THREAD_COUNT = 1;
-  private static final int MAX_WORKER_THREAD_COUNT = 10;
-  private static final int DEFAULT_WORKER_COUNT = 1;
   // 2 seconds
   private static final long DEFAULT_QUEUE_POLLING_DELAY = 2 * 1000L;
   // 0 minute
@@ -59,17 +56,17 @@ public class CeConfigurationImpl implements CeConfiguration {
     this.gracefulStopTimeoutInMs = configuration.getLong(CE_GRACEFUL_STOP_TIMEOUT.getKey())
       .orElse(Long.parseLong(CE_GRACEFUL_STOP_TIMEOUT.getDefaultValue()));
     if (workerCountProvider == null) {
-      this.workerCount = DEFAULT_WORKER_COUNT;
-      this.workerThreadCount = DEFAULT_WORKER_THREAD_COUNT;
+      this.workerCount = CommunityCeWorkerCount.read(configuration);
+      this.workerThreadCount = this.workerCount;
     } else {
       this.workerCount = readWorkerCount(workerCountProvider);
-      this.workerThreadCount = MAX_WORKER_THREAD_COUNT;
+      this.workerThreadCount = CommunityCeWorkerCount.MAX_WORKER_COUNT;
     }
   }
 
   private static synchronized int readWorkerCount(WorkerCountProvider workerCountProvider) {
     int value = workerCountProvider.get();
-    if (value < DEFAULT_WORKER_COUNT || value > MAX_WORKER_THREAD_COUNT) {
+    if (value < CommunityCeWorkerCount.MIN_WORKER_COUNT || value > CommunityCeWorkerCount.MAX_WORKER_COUNT) {
       throw parsingError(value);
     }
     return value;

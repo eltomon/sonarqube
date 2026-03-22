@@ -19,11 +19,33 @@
  */
 package org.sonar.core.config;
 
+import java.util.List;
+import org.sonar.api.config.PropertyDefinition;
+
+import static org.sonar.api.PropertyType.INTEGER;
+import static org.sonar.api.config.PropertyDefinition.ConfigScope.SYSTEM;
+import static org.sonar.core.config.CorePropertyDefinitions.CATEGORY_GENERAL;
+import static org.sonar.core.config.CorePropertyDefinitions.SUBCATEGORY_COMPUTE_ENGINE;
+
 public class ComputeEngineProperties {
 
   private ComputeEngineProperties() {
   }
 
   public static final String CE_PARALLEL_PROJECT_TASKS_ENABLED = "sonar.ce.parallelProjectTasks";
+  public static final String COMMUNITY_CE_WORKER_COUNT = "sonar.community.ce.workerCount";
+
+  public static List<PropertyDefinition> all() {
+    return List.of(
+      PropertyDefinition.builder(COMMUNITY_CE_WORKER_COUNT)
+        .name("Community Compute Engine workers")
+        .description("Maximum number of Compute Engine workers in Community mode. Valid values are between 1 and 10.")
+        .type(INTEGER)
+        .defaultValue("1")
+        .category(CATEGORY_GENERAL)
+        .subCategory(SUBCATEGORY_COMPUTE_ENGINE)
+        .onConfigScopes(SYSTEM)
+        .build());
+  }
 
 }

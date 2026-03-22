@@ -21,6 +21,8 @@ package org.sonar.server.ce.ws;
 
 import org.junit.Rule;
 import org.junit.Test;
+import org.sonar.api.config.internal.ConfigurationBridge;
+import org.sonar.api.config.internal.MapSettings;
 import org.sonar.api.server.ws.WebService;
 import org.sonar.ce.configuration.WorkerCountProvider;
 import org.sonar.server.exceptions.ForbiddenException;
@@ -35,6 +37,7 @@ import static org.mockito.Mockito.when;
 import static org.sonar.test.JsonAssert.assertJson;
 
 public class WorkerCountActionTest {
+  private static final ConfigurationBridge EMPTY_CONFIGURATION = new ConfigurationBridge(new MapSettings());
 
   @Rule
   public UserSessionRule userSession = UserSessionRule.standalone();
@@ -45,7 +48,7 @@ public class WorkerCountActionTest {
   public void return_value_and_can_set_worker_count_to_true_when_provider_exists() {
     userSession.logIn().setSystemAdministrator();
     when(workerCountProvider.get()).thenReturn(5);
-    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, workerCountProvider));
+    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, EMPTY_CONFIGURATION, workerCountProvider));
 
     WorkerCountResponse response = ws.newRequest().executeProtobuf(WorkerCountResponse.class);
 
@@ -54,20 +57,32 @@ public class WorkerCountActionTest {
   }
 
   @Test
-  public void return_1_and_can_set_worker_count_to_false_when_provider_does_not_exist() {
+  public void return_1_and_can_set_worker_count_to_true_when_provider_does_not_exist() {
     userSession.logIn().setSystemAdministrator();
-    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession));
+    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, EMPTY_CONFIGURATION));
 
     WorkerCountResponse response = ws.newRequest().executeProtobuf(WorkerCountResponse.class);
 
     assertThat(response.getValue()).isOne();
-    assertThat(response.getCanSetWorkerCount()).isFalse();
+    assertThat(response.getCanSetWorkerCount()).isTrue();
+  }
+
+  @Test
+  public void return_configured_value_when_provider_does_not_exist() {
+    userSession.logIn().setSystemAdministrator();
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty("sonar.community.ce.workerCount", 4));
+    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, configuration));
+
+    WorkerCountResponse response = ws.newRequest().executeProtobuf(WorkerCountResponse.class);
+
+    assertThat(response.getValue()).isEqualTo(4);
+    assertThat(response.getCanSetWorkerCount()).isTrue();
   }
 
   @Test
   public void fail_when_not_system_administrator() {
     userSession.logIn().setNonSystemAdministrator();
-    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession));
+    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, EMPTY_CONFIGURATION));
 
     assertThatThrownBy(() -> ws.newRequest().execute())
       .isInstanceOf(ForbiddenException.class);
@@ -75,7 +90,7 @@ public class WorkerCountActionTest {
 
   @Test
   public void test_definition() {
-    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, workerCountProvider));
+    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, EMPTY_CONFIGURATION, workerCountProvider));
 
     WebService.Action action = ws.getDef();
     assertThat(action.key()).isEqualTo("worker_count");
@@ -88,7 +103,7 @@ public class WorkerCountActionTest {
   public void test_example() {
     userSession.logIn().setSystemAdministrator();
     when(workerCountProvider.get()).thenReturn(5);
-    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, workerCountProvider));
+    WsActionTester ws = new WsActionTester(new WorkerCountAction(userSession, EMPTY_CONFIGURATION, workerCountProvider));
 
     String response = ws.newRequest().execute().getInput();
 

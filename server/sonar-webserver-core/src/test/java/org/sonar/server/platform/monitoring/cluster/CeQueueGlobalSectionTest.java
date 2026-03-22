@@ -22,6 +22,8 @@ package org.sonar.server.platform.monitoring.cluster;
 import java.util.Optional;
 import org.junit.Test;
 import org.mockito.Mockito;
+import org.sonar.api.config.internal.ConfigurationBridge;
+import org.sonar.api.config.internal.MapSettings;
 import org.sonar.ce.configuration.WorkerCountProvider;
 import org.sonar.db.DbClient;
 import org.sonar.db.ce.CeQueueDto;
@@ -35,6 +37,7 @@ import static org.mockito.Mockito.when;
 import static org.sonar.server.platform.monitoring.SystemInfoTesting.assertThatAttributeIs;
 
 public class CeQueueGlobalSectionTest {
+  private static final ConfigurationBridge EMPTY_CONFIGURATION = new ConfigurationBridge(new MapSettings());
 
   private final DbClient dbClient = mock(DbClient.class, Mockito.RETURNS_DEEP_STUBS);
   private final WorkerCountProvider workerCountProvider = mock(WorkerCountProvider.class);
@@ -44,7 +47,7 @@ public class CeQueueGlobalSectionTest {
     when(dbClient.ceQueueDao().countByStatus(any(), eq(CeQueueDto.Status.PENDING))).thenReturn(10);
     when(dbClient.ceQueueDao().countByStatus(any(), eq(CeQueueDto.Status.IN_PROGRESS))).thenReturn(1);
 
-    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, null);
+    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, EMPTY_CONFIGURATION, null);
     ProtobufSystemInfo.Section section = underTest.toProtobuf();
 
     assertThatAttributeIs(section, "Total Pending", 10);
@@ -58,7 +61,7 @@ public class CeQueueGlobalSectionTest {
     when(dbClient.ceQueueDao().countByStatus(any(), eq(CeQueueDto.Status.IN_PROGRESS))).thenReturn(2);
     when(workerCountProvider.get()).thenReturn(5);
 
-    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, workerCountProvider);
+    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, EMPTY_CONFIGURATION, workerCountProvider);
     ProtobufSystemInfo.Section section = underTest.toProtobuf();
 
     assertThatAttributeIs(section, "Total Pending", 10);
@@ -67,8 +70,22 @@ public class CeQueueGlobalSectionTest {
   }
 
   @Test
+  public void test_queue_state_with_configured_community_worker_count() {
+    when(dbClient.ceQueueDao().countByStatus(any(), eq(CeQueueDto.Status.PENDING))).thenReturn(10);
+    when(dbClient.ceQueueDao().countByStatus(any(), eq(CeQueueDto.Status.IN_PROGRESS))).thenReturn(2);
+    ConfigurationBridge configuration = new ConfigurationBridge(new MapSettings().setProperty("sonar.community.ce.workerCount", 4));
+
+    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, configuration, null);
+    ProtobufSystemInfo.Section section = underTest.toProtobuf();
+
+    assertThatAttributeIs(section, "Total Pending", 10);
+    assertThatAttributeIs(section, "Total In Progress", 2);
+    assertThatAttributeIs(section, "Max Workers per Node", 4);
+  }
+
+  @Test
   public void test_workers_not_paused() {
-    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, workerCountProvider);
+    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, EMPTY_CONFIGURATION, workerCountProvider);
     ProtobufSystemInfo.Section section = underTest.toProtobuf();
 
     assertThatAttributeIs(section, "Workers Paused", false);
@@ -78,7 +95,7 @@ public class CeQueueGlobalSectionTest {
   public void test_workers_paused() {
     when(dbClient.internalPropertiesDao().selectByKey(any(), eq(InternalProperties.COMPUTE_ENGINE_PAUSE))).thenReturn(Optional.of("true"));
 
-    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, workerCountProvider);
+    CeQueueGlobalSection underTest = new CeQueueGlobalSection(dbClient, EMPTY_CONFIGURATION, workerCountProvider);
     ProtobufSystemInfo.Section section = underTest.toProtobuf();
 
     assertThatAttributeIs(section, "Workers Paused", true);
