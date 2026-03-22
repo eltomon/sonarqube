@@ -22,9 +22,11 @@ package org.sonar.server.ce.ws;
 import javax.annotation.Nullable;
 import jakarta.inject.Inject;
 
+import org.sonar.api.config.Configuration;
 import org.sonar.api.server.ws.Request;
 import org.sonar.api.server.ws.Response;
 import org.sonar.api.server.ws.WebService;
+import org.sonar.ce.configuration.CommunityCeWorkerCount;
 import org.sonar.ce.configuration.WorkerCountProvider;
 import org.sonar.server.user.UserSession;
 import org.sonarqube.ws.Ce.WorkerCountResponse;
@@ -34,19 +36,19 @@ import static org.sonar.server.ce.ws.CeWsParameters.ACTION_WORKER_COUNT;
 
 public class WorkerCountAction implements CeWsAction {
 
-  private static final int DEFAULT_WORKER_COUNT = 1;
-
   private final UserSession userSession;
   private final WorkerCountProvider workerCountProvider;
+  private final Configuration configuration;
 
   @Inject
-  public WorkerCountAction(UserSession userSession, @Nullable WorkerCountProvider workerCountProvider) {
+  public WorkerCountAction(UserSession userSession, Configuration configuration, @Nullable WorkerCountProvider workerCountProvider) {
     this.userSession = userSession;
+    this.configuration = configuration;
     this.workerCountProvider = workerCountProvider;
   }
 
-  public WorkerCountAction(UserSession userSession) {
-    this(userSession, null);
+  public WorkerCountAction(UserSession userSession, Configuration configuration) {
+    this(userSession, configuration, null);
   }
 
   @Override
@@ -67,15 +69,9 @@ public class WorkerCountAction implements CeWsAction {
   }
 
   private WorkerCountResponse createResponse(){
-    WorkerCountResponse.Builder builder = WorkerCountResponse.newBuilder();
-    if (workerCountProvider == null) {
-      return builder
-        .setValue(DEFAULT_WORKER_COUNT)
-        .setCanSetWorkerCount(false)
-        .build();
-    }
-    return builder
-      .setValue(workerCountProvider.get())
+    int workerCount = workerCountProvider == null ? CommunityCeWorkerCount.read(configuration) : workerCountProvider.get();
+    return WorkerCountResponse.newBuilder()
+      .setValue(workerCount)
       .setCanSetWorkerCount(true)
       .build();
   }

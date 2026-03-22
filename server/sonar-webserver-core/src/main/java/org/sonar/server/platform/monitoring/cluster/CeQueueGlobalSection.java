@@ -20,7 +20,9 @@
 package org.sonar.server.platform.monitoring.cluster;
 
 import javax.annotation.Nullable;
+import org.sonar.api.config.Configuration;
 import org.sonar.api.server.ServerSide;
+import org.sonar.ce.configuration.CommunityCeWorkerCount;
 import org.sonar.ce.configuration.WorkerCountProvider;
 import org.sonar.db.DbClient;
 import org.sonar.db.DbSession;
@@ -35,14 +37,14 @@ import static org.sonar.process.systeminfo.SystemInfoUtils.setAttribute;
 @ServerSide
 public class CeQueueGlobalSection implements SystemInfoSection, Global {
 
-  private static final int DEFAULT_NB_OF_WORKERS = 1;
-
   private final DbClient dbClient;
+  private final Configuration configuration;
   @Nullable
   private final WorkerCountProvider workerCountProvider;
 
-  public CeQueueGlobalSection(DbClient dbClient, @Nullable WorkerCountProvider workerCountProvider) {
+  public CeQueueGlobalSection(DbClient dbClient, Configuration configuration, @Nullable WorkerCountProvider workerCountProvider) {
     this.dbClient = dbClient;
+    this.configuration = configuration;
     this.workerCountProvider = workerCountProvider;
   }
 
@@ -53,7 +55,7 @@ public class CeQueueGlobalSection implements SystemInfoSection, Global {
     try (DbSession dbSession = dbClient.openSession(false)) {
       setAttribute(protobuf, "Total Pending", dbClient.ceQueueDao().countByStatus(dbSession, CeQueueDto.Status.PENDING));
       setAttribute(protobuf, "Total In Progress", dbClient.ceQueueDao().countByStatus(dbSession, CeQueueDto.Status.IN_PROGRESS));
-      setAttribute(protobuf, "Max Workers per Node", workerCountProvider == null ? DEFAULT_NB_OF_WORKERS : workerCountProvider.get());
+      setAttribute(protobuf, "Max Workers per Node", workerCountProvider == null ? CommunityCeWorkerCount.read(configuration) : workerCountProvider.get());
       setAttribute(protobuf, "Workers Paused", "true".equals(dbClient.internalPropertiesDao().selectByKey(dbSession, InternalProperties.COMPUTE_ENGINE_PAUSE).orElse(null)));
     }
     return protobuf.build();
